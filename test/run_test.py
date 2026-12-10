@@ -37,7 +37,7 @@ async def main():
             await page.wait_for_load_state('load')
             await page.wait_for_timeout(500)
 
-        # 1. click send -> dialog, no immediate send, auto-send after countdown
+        # 1. click send -> dialog, never sent on its own
         await load('normal')
         await page.click('#send')
         await page.wait_for_timeout(300)
@@ -49,21 +49,22 @@ async def main():
         check('quoted body address excluded', t and 'quoted@other.com' not in t)
         check('external tagged (info only)', t and '外部' in t and '1 位外部收件人' in t)
         check('subject + attachment shown', t and 'Q3 測試報告' in t and 'report_v3.xlsx' in t)
-        check('countdown running', t and '秒後自動寄出' in t)
-        await page.wait_for_timeout(15500)
-        check('auto-sent after 15s', await page.evaluate('window.__sent') == 1, f"sent={await page.evaluate('window.__sent')}")
-        check('dialog closed after send', await overlay_text(page) is None)
+        check('asks to click send now, no countdown', t and '按「立即寄出」' in t and '秒後' not in t
+              and await page.evaluate("() => !document.getElementById('gsg-overlay-host').shadowRoot.querySelector('.pause, .bar')"))
+        await page.wait_for_timeout(16000)
+        check('not sent on its own after waiting', await page.evaluate('window.__sent') == 0 and await overlay_text(page) is not None)
 
         # 2. send now
         await load('normal')
         await page.click('#send'); await page.wait_for_timeout(300)
         await shadow_click(page, '.send'); await page.wait_for_timeout(300)
         check('send-now sends immediately', await page.evaluate('window.__sent') == 1)
+        check('dialog closed after send', await overlay_text(page) is None)
 
         # 3. cancel
         await load('normal')
         await page.click('#send'); await page.wait_for_timeout(300)
-        await shadow_click(page, '.cancel'); await page.wait_for_timeout(16000)
+        await shadow_click(page, '.cancel'); await page.wait_for_timeout(500)
         check('cancel -> never sent', await page.evaluate('window.__sent') == 0)
 
         # 4. Ctrl+Enter in body, then Esc
@@ -74,52 +75,30 @@ async def main():
         await page.keyboard.press('Escape'); await page.wait_for_timeout(300)
         check('Esc cancels dialog', await overlay_text(page) is None)
         check('Esc did not close Gmail compose', await page.evaluate('window.__closed') is False)
-        await page.wait_for_timeout(15500)
+        await page.wait_for_timeout(500)
         check('still not sent after Esc', await page.evaluate('window.__sent') == 0)
 
-        # 5. group address -> hold, no auto-send
+        # 5. group address -> red warning
         await load('group')
         await page.click('#send'); await page.wait_for_timeout(300)
         t = await overlay_text(page)
         print('   dialog:', t)
         check('group warning shown', t and '群組地址' in t and 'all@example.com' in t)
-        check('hold message shown', t and '不會自動寄出' in t)
-        await page.wait_for_timeout(16000)
-        check('group: not auto-sent', await page.evaluate('window.__sent') == 0)
+        check('red-warning message shown', t and '有紅色警示' in t)
         await shadow_click(page, '.send'); await page.wait_for_timeout(300)
         check('group: manual send works', await page.evaluate('window.__sent') == 1)
 
-        # 6. mixed external domains -> hold
+        # 6. mixed external domains -> red warning
         await load('mixed')
         await page.click('#send'); await page.wait_for_timeout(300)
         t = await overlay_text(page)
-        check('multi-domain warning + hold', t and '2 個不同的外部網域' in t and '不會自動寄出' in t)
-
-        # 7. pause by clicking list
-        await load('normal')
-        await page.click('#send'); await page.wait_for_timeout(300)
-        await page.evaluate("() => document.getElementById('gsg-overlay-host').shadowRoot.querySelector('.bd').click()")
-        await page.wait_for_timeout(16000)
-        check('click list pauses countdown', await page.evaluate('window.__sent') == 0 and '已暫停' in (await overlay_text(page) or ''))
-
-        # 7b. pause button: pause, then resume and let it send
-        await shadow_click(page, '.cancel'); await page.wait_for_timeout(200)
-        await load('normal')
-        await page.click('#send'); await page.wait_for_timeout(300)
-        await shadow_click(page, '.pause'); await page.wait_for_timeout(16000)
-        t = await overlay_text(page) or ''
-        check('pause button pauses countdown', await page.evaluate('window.__sent') == 0 and '已暫停' in t and '繼續倒數' in t)
-        await shadow_click(page, '.pause'); await page.wait_for_timeout(500)
-        check('resume button resumes countdown', '秒後自動寄出' in (await overlay_text(page) or ''))
-        await page.wait_for_timeout(15500)
-        check('sent after resuming', await page.evaluate('window.__sent') == 1)
+        check('multi-domain warning', t and '2 個不同的外部網域' in t and '有紅色警示' in t)
 
         # 7c. recipients grouped by domain: external first (by domain), internal last, original order within a domain
         await load('sort')
         await page.click('#send'); await page.wait_for_timeout(300)
         order = await page.evaluate("() => [...document.getElementById('gsg-overlay-host').shadowRoot.querySelectorAll('.r .em')].map((e) => e.textContent)")
         check('recipients sorted by domain', order == ['pm@customer-a.com', 'pm@customer-b.com', 'x@customer-b.com', 'zed@example.com', 'amy@example.com'], str(order))
-        check('no pause button when held', await page.evaluate("() => !document.getElementById('gsg-overlay-host').shadowRoot.querySelector('.pause')"))
 
         # 7d. Gmail's "Add: someone" suggestions under the recipients are not recipients
         await shadow_click(page, '.cancel'); await page.wait_for_timeout(200)
@@ -138,22 +117,11 @@ async def main():
         await page.click('#more'); await page.wait_for_timeout(200)
         check('more-options arrow not intercepted', await overlay_text(page) is None)
 
-        # 9. long list -> countdown waits until scrolled to bottom
+        # 9 / 10. long list: no need to scroll, send-now works straight away
         await load('many')
         await page.click('#send'); await page.wait_for_timeout(300)
         t = await overlay_text(page)
-        check('long list: asks to scroll first', t and '100 位收件人' in t and '往下捲到最後' in t)
-        await page.wait_for_timeout(16000)
-        check('long list: not sent before scrolling', await page.evaluate('window.__sent') == 0)
-        await page.evaluate("() => { const b = document.getElementById('gsg-overlay-host').shadowRoot.querySelector('.bd'); b.scrollTop = b.scrollHeight; }")
-        await page.wait_for_timeout(500)
-        check('long list: countdown starts at bottom', '秒後自動寄出' in (await overlay_text(page) or ''))
-        await page.wait_for_timeout(15500)
-        check('long list: auto-sent after scrolling', await page.evaluate('window.__sent') == 1)
-
-        # 10. long list -> send-now still works without scrolling
-        await load('many')
-        await page.click('#send'); await page.wait_for_timeout(300)
+        check('long list: all recipients counted', t and '100 位收件人' in t and '往下捲' not in t)
         await shadow_click(page, '.send'); await page.wait_for_timeout(300)
         check('long list: send-now works without scrolling', await page.evaluate('window.__sent') == 1)
 
@@ -181,7 +149,7 @@ async def main():
         await load('alert')
         await page.click('#send'); await page.wait_for_timeout(300)
         t = await overlay_text(page)
-        check('alert: warning shown and held', t and '特別警示' in t and '不會自動寄出' in t)
+        check('alert: warning shown', t and '特別警示' in t and '有紅色警示' in t)
         await shadow_click(page, '.send'); await page.wait_for_timeout(500)
         t = await overlay_text(page)
         check('alert: send-now starts a 5s countdown', await page.evaluate('window.__sent') == 0 and t and '秒後寄出' in t)
@@ -209,12 +177,12 @@ async def main():
         check('en: title, sections and buttons', t and 'Confirm send (3 recipients)' in t and 'To (2)' in t and 'Cc (1)' in t
               and 'Cancel, keep editing' in t and 'Send now' in t)
         check('en: external tag and singular wording', t and 'External' in t and '1 external recipient (customer-a.com)' in t)
-        check('en: countdown text', t and 'Sending in' in t and '秒' not in t)
+        check('en: footer text', t and 'Check the recipients, then click "Send now".' in t and '立即寄出' not in t)
         await shadow_click(page, '.cancel'); await page.wait_for_timeout(200)
         await load('group')
         await page.click('#send'); await page.wait_for_timeout(300)
         t = await overlay_text(page)
-        check('en: group warning holds the send', t and 'Includes group address' in t and 'will not send automatically' in t)
+        check('en: group warning', t and 'Includes group address' in t and 'There is a red warning' in t)
         await shadow_click(page, '.cancel'); await page.wait_for_timeout(200)
 
         # 13. settings page: language selector switches immediately and is remembered

@@ -40,8 +40,6 @@
 
   /* 即時預覽 */
   .live { margin-top: 8px; font-size: 13px; color: #444; min-height: 22px; }
-  .bar { height: 4px; background: #e8eaed; border-radius: 2px; overflow: hidden; margin: 8px 0 4px; }
-  .bar i { display: block; height: 100%; width: 100%; background: #0b57d0; }
   #tryResult { margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: #f6f8fc; min-height: 24px; }
   #tryResult .em { font-family: Consolas, monospace; margin-right: 8px; }
   .warn { color: #a50e0e; }
@@ -80,18 +78,7 @@
 
   <section class="block" data-block>
     <div>
-      <h2><span class="step">2</span><span data-i18n="optH2"></span></h2>
-      <input type="number" id="countdown" min="1" max="120"> <span data-i18n="optSeconds"></span> <span class="lock" id="l-countdown" data-i18n="optLocked" hidden></span>
-      <div class="bar"><i id="countBar"></i></div>
-      <div class="live" id="countLive"></div>
-      <button type="button" class="ghost" id="countPlay" data-i18n="optPlay"></button>
-    </div>
-    <aside class="help" data-i18n-html="optHelp2"></aside>
-  </section>
-
-  <section class="block" data-block>
-    <div>
-      <h2><span class="step">3</span><span data-i18n="optH3"></span></h2>
+      <h2><span class="step">2</span><span data-i18n="optH3"></span></h2>
       <div class="managed" id="m-groupPatterns" hidden></div>
       <textarea id="groupPatterns"></textarea>
     </div>
@@ -100,7 +87,7 @@
 
   <section class="block" data-block>
     <div>
-      <h2><span class="step">4</span><span data-i18n="optH4"></span></h2>
+      <h2><span class="step">3</span><span data-i18n="optH4"></span></h2>
       <div class="managed" id="m-alertPatterns" hidden></div>
       <textarea id="alertPatterns" placeholder="boss@example.com&#10;@competitor.com"></textarea>
     </div>
@@ -109,8 +96,7 @@
 
   <section class="block" data-block>
     <div>
-      <h2><span class="step">5</span><span data-i18n="optH5"></span></h2>
-      <label class="chk"><input type="checkbox" id="holdOnWarning"> <span data-i18n="optHold"></span> <span class="lock" id="l-holdOnWarning" data-i18n="optLocked" hidden></span></label>
+      <h2><span class="step">4</span><span data-i18n="optH5"></span></h2>
       <label class="chk"><input type="checkbox" id="enabled"> <span data-i18n="optEnabled"></span> <span class="lock" id="l-enabled" data-i18n="optLocked" hidden></span></label>
     </div>
     <aside class="help" data-i18n-html="optHelp5"></aside>

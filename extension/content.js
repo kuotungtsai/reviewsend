@@ -1,7 +1,7 @@
 /*
  * ReviewSend
- * 攔截 Gmail 的「傳送」按鈕與 Ctrl/Cmd+Enter，先顯示所有收件人並倒數，
- * 倒數結束或按「立即寄出」才真正送出。全部在本機執行，不連任何外部伺服器。
+ * 攔截 Gmail 的「傳送」按鈕與 Ctrl/Cmd+Enter，先顯示所有收件人，
+ * 使用者確認後按「立即寄出」才真正送出。全部在本機執行，不連任何外部伺服器。
  */
 (() => {
   'use strict';
@@ -9,11 +9,9 @@
   // ---------- 設定 ----------
   const DEFAULTS = {
     enabled: true,
-    countdown: 15,                 // 秒
     internalDomains: '',           // 逗號或換行分隔；空白 = 自動用登入帳號的網域
     groupPatterns: 'all@\neveryone@\nall-staff@\nallstaff@\nstaff@\ncompany@',
     alertPatterns: '',             // 特別警示名單：完整地址、@網域 或 網域、name@
-    holdOnWarning: true,           // 有紅色警示（群組 / 特別警示 / 多個外部網域 / 讀不到收件人）時不自動寄出
     language: 'auto'               // 介面語言：auto（跟隨瀏覽器）、zh-TW、en
   };
   // user = 使用者自己存的設定；managed = IT 管理員下發的設定（沒有就是空的）。
@@ -29,9 +27,7 @@
     for (const k of ['internalDomains', 'groupPatterns', 'alertPatterns']) {
       if (typeof managed[k] === 'string' && managed[k].trim()) out[k] = managed[k] + '\n' + (user[k] || '');
     }
-    // 數值與開關：IT 有設定就以 IT 為準
-    if (Number.isFinite(managed.countdown)) out.countdown = managed.countdown;
-    if (typeof managed.holdOnWarning === 'boolean') out.holdOnWarning = managed.holdOnWarning;
+    // 開關：IT 強制啟用時使用者不能關閉
     if (managed.forceEnabled === true) out.enabled = true;
     cfg = out;
     t = ReviewSendI18n.make(out.language);
@@ -293,7 +289,7 @@
       r.group = isGroup(r.email);
       r.alert = isAlert(r.email);
     }
-    // level: 'high' = 暫停自動寄出；'info' = 只提示
+    // level: 'high' = 紅色警示；'info' = 黃色提示
     const warnings = [];
     if (!all.length) warnings.push({ level: 'high', text: t('warnNoRecipients') });
     const ext = all.filter((r) => r.external);
@@ -348,11 +344,8 @@
     .tag.alert { background: #c5221f; color: #fff; }
     .att { color: #444; margin-top: 10px; word-break: break-all; }
     .ft { border-top: 1px solid #e0e0e0; padding: 12px 22px 16px; }
-    .bar { height: 4px; background: #e8eaed; border-radius: 2px; overflow: hidden; margin-bottom: 10px; }
-    .bar i { display: block; height: 100%; background: #0b57d0; width: 100%; transition: width 1s linear; }
     .row { display: flex; align-items: center; gap: 10px; }
     .row button { white-space: nowrap; flex: none; }
-    button.pause { padding: 8px 14px; }
     .msg { flex: 1; color: #444; }
     button { font: inherit; border-radius: 999px; padding: 8px 18px; cursor: pointer; border: 1px solid #747775; background: #fff; color: #0b57d0; }
     button.primary { background: #0b57d0; color: #fff; border-color: #0b57d0; }
@@ -387,9 +380,6 @@
     const atts = readAttachments(root);
     const high = warnings.filter((w) => w.level === 'high');
     const info = warnings.filter((w) => w.level === 'info');
-    const hold = cfg.holdOnWarning && high.length > 0;
-    let remaining = Math.max(1, parseInt(cfg.countdown, 10) || 15);
-    const total = remaining;
 
     overlayHost = document.createElement('div');
     overlayHost.id = 'gsg-overlay-host';
@@ -410,10 +400,8 @@
             ${atts.length ? `<div class="att">📎 ${esc(t('attachments'))}${atts.map(esc).join(esc(t('sep')))}</div>` : ''}
           </div>
           <div class="ft">
-            ${hold ? '' : '<div class="bar"><i></i></div>'}
             <div class="row">
               <span class="msg"></span>
-              ${hold ? '' : `<button class="pause">${esc(t('btnPause'))}</button>`}
               <button class="cancel">${esc(t('btnCancel'))}</button>
               <button class="primary send">${esc(t('btnSendNow'))}</button>
             </div>
@@ -424,9 +412,6 @@
 
     const $ = (s) => shadow.querySelector(s);
     const msg = $('.msg');
-    const bar = $('.bar i');
-    let timer = null;
-    let paused = false;
 
     // 收件人含特別警示名單時，按「立即寄出」後再多等幾秒，這段時間還可以取消
     const FINAL_SECONDS = 5;
@@ -435,7 +420,6 @@
     let finalizing = false;
 
     const close = () => {
-      if (timer) clearInterval(timer);
       if (finalTimer) clearInterval(finalTimer);
       if (overlayHost) overlayHost.remove();
       overlayHost = null;
@@ -449,11 +433,8 @@
       if (!hasAlert) { send(); return; }
       if (finalizing) return;
       finalizing = true;
-      if (timer) { clearInterval(timer); timer = null; }        // 停掉原本的倒數，改跑最後這幾秒
       const btn = $('.send');
       btn.disabled = true;
-      if ($('.pause')) $('.pause').remove();
-      if (bar) bar.style.width = '0%';
       let left = FINAL_SECONDS;
       const show = () => {
         msg.textContent = t('msgFinal', left);
@@ -468,35 +449,8 @@
     };
     $('.send').addEventListener('click', confirmSend);
 
-    if (hold) {
-      msg.textContent = t('msgHold');
-    } else {
-      // 清單長到一頁顯示不完時，要先捲到最底才開始倒數（仍可直接按「立即寄出」）
-      const bd = $('.bd');
-      const atBottom = () => bd.scrollTop + bd.clientHeight >= bd.scrollHeight - 4;
-      let waiting = !atBottom();
-      const pauseBtn = $('.pause');
-      const tick = () => {
-        if (finalizing) return;                 // 最後倒數中，不要蓋掉訊息
-        msg.textContent = waiting ? t('msgScroll') : paused ? t('msgPaused') : t('msgCountdown', remaining);
-        pauseBtn.textContent = t(paused ? 'btnResume' : 'btnPause');
-        pauseBtn.disabled = waiting;
-        if (bar) bar.style.width = `${(remaining / total) * 100}%`;
-      };
-      tick();
-      const recheck = () => { if (waiting && atBottom()) { waiting = false; tick(); } };
-      bd.addEventListener('scroll', recheck);
-      // 視窗被放大到整份清單都看得到時，不會有捲動事件，所以尺寸改變時也要重新檢查
-      if (typeof ResizeObserver === 'function') new ResizeObserver(recheck).observe(bd);
-      timer = setInterval(() => {
-        if (paused || waiting) return;
-        remaining -= 1;
-        if (remaining <= 0) { send(); return; }
-        tick();
-      }, 1000);
-      $('.bd').addEventListener('click', () => { paused = true; tick(); });
-      pauseBtn.addEventListener('click', () => { paused = !paused; tick(); });
-    }
+    // 不會自動寄出：一律等使用者自己按「立即寄出」
+    msg.textContent = t(high.length ? 'msgWarn' : 'msgManual');
 
     // 預設焦點放在「取消」，避免連按 Enter 直接寄出
     setTimeout(() => $('.cancel').focus(), 0);

@@ -6,7 +6,7 @@ This guide is for the people who use ReviewSend day to day. No technical knowled
 
 ## 1. What it is
 
-ReviewSend (full name: ReviewSend: Recipient Check for Gmail) is a Chrome extension. Once it is installed, clicking Send in Gmail does not send the email straight away. A dialog first shows you every recipient, the subject and the attachments, and the email is only sent after a few seconds' countdown.
+ReviewSend (full name: ReviewSend: Recipient Check for Gmail) is a Chrome extension. Once it is installed, clicking Send in Gmail does not send the email straight away. A dialog first shows you every recipient, the subject and the attachments, and the email is only sent when you click "Send now".
 
 <img src="images/en/dialog-hero.png" alt="The confirmation dialog shown after clicking Send" width="620">
 
@@ -61,10 +61,9 @@ If a colleague or your IT team gave you a `reviewsend-config.json`:
 Only item 1 really needs checking. The defaults are fine for the rest.
 
 1. **Internal domains**: the part after `@` in your company address. If your address is `name@example.com`, enter `example.com`. This is how the extension decides who is "External". If left empty, the domain of the Gmail account you are signed in to is used.
-2. **Countdown**: how many seconds the dialog waits before sending. The default is 15.
-3. **Group addresses**: mailboxes that reach many people at once. Common names such as `all@` and `staff@` are included by default. Add any other group mailboxes your company has.
-4. **Alert list**: recipients or domains you want to be extra careful with. Empty by default.
-5. **Switches**: keeping both checked is recommended.
+2. **Group addresses**: mailboxes that reach many people at once. Common names such as `all@` and `staff@` are included by default. Add any other group mailboxes your company has.
+3. **Alert list**: recipients or domains you want to be extra careful with. Empty by default.
+4. **Switch**: keep "Enable send confirmation" checked.
 
 When you are done:
 
@@ -108,10 +107,8 @@ Then you can:
 
 | What you want | What to do |
 |---|---|
-| Everything is fine, let it send | Nothing. It sends when the countdown ends |
-| You do not want to wait | Click "Send now" |
+| Everything is fine, send it | Click "Send now" |
 | Something is wrong and you want to fix it | Click "Cancel, keep editing", or press Esc |
-| You want to check slowly without the countdown | Click "Pause" (or the recipient list). "Resume" continues the countdown |
 
 After cancelling, nothing is sent. You are back in the compose window with everything still there.
 
@@ -119,7 +116,7 @@ After cancelling, nothing is sent. You are back in the compose window with every
 
 <img src="images/en/dialog-warning.png" alt="The confirmation dialog with a red warning" width="600">
 
-When there is a red box at the top of the dialog, **there is no countdown and nothing is sent automatically**. You have to look, then click "Send now" or "Cancel, keep editing" yourself.
+When there is a red box at the top of the dialog, **read it carefully** before you click "Send now" or "Cancel, keep editing".
 
 Red warnings appear in these cases:
 
@@ -134,9 +131,7 @@ Red warnings appear in these cases:
 
 <img src="images/en/dialog-long.png" alt="The confirmation dialog with many recipients" width="600">
 
-When the recipients do not fit on one screen, the countdown does not start and the text at the bottom asks you to scroll down. The countdown starts only once you have scrolled to the end, so that every recipient has been in front of you.
-
-If you are sure and do not want to scroll, you can click "Send now" straight away.
+When the recipients do not fit on one screen, scroll down through the list to check everyone. Nothing is sent until you click "Send now".
 
 ## 8. Common questions
 
@@ -155,8 +150,8 @@ It only reads the recipients, the subject and the attachment file names in the c
 **I want to turn it off for a while.**<br>
 Uncheck "Enable send confirmation" on the settings page and save. The icon shows a grey dot. Check it again to turn it back on. If the option is greyed out, your company's IT team has set it for everyone.
 
-**Waiting 15 seconds every time is too long.**<br>
-Shorten the countdown on the settings page, or click "Send now" each time once you have checked. Setting it very short is not recommended, because you will not have time to read.
+**Does it send by itself if I wait?**<br>
+No. Nothing is sent until you click "Send now", so take as long as you need.
 
 **Some settings are greyed out and say "Set by your administrator".**<br>
 These are pushed by your company's IT team. You cannot change or remove them, but for the list fields you can still add entries of your own.
@@ -180,10 +175,9 @@ Go to `chrome://extensions` and click "Remove" on the "ReviewSend" card.
 
 | Situation | What happens |
 |---|---|
-| An ordinary email | Recipients are listed, then it sends after the countdown |
-| External recipients | Tagged "External" with a note; still sends after the countdown |
-| A group address, an alert-list address, or several external domains | Red warning; not sent automatically; you have to click |
-| Recipients do not fit on one screen | The countdown starts only after scrolling to the end |
+| An ordinary email | Recipients are listed; sent when you click "Send now" |
+| External recipients | Tagged "External" with a note |
+| A group address, an alert-list address, or several external domains | Red warning; check carefully before clicking "Send now" |
 | Esc or "Cancel, keep editing" | Nothing is sent; back to the compose window |
 | "Send now" | Sent immediately |
 | Schedule send, mobile apps | Not intercepted |

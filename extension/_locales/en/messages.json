@@ -1,5 +1,5 @@
 {
   "extDescription": {
-    "message": "Shows every recipient and a countdown before Gmail sends your email. Runs entirely on your computer and sends no data anywhere."
+    "message": "Lists every recipient and waits for you to confirm before Gmail sends. Runs entirely on your computer and sends no data anywhere."
   }
 }

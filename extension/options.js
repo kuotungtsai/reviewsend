@@ -1,10 +1,8 @@
 const DEFAULTS = {
   enabled: true,
-  countdown: 15,
   internalDomains: '',
   groupPatterns: 'all@\neveryone@\nall-staff@\nallstaff@\nstaff@\ncompany@',
-  alertPatterns: '',
-  holdOnWarning: true
+  alertPatterns: ''
 };
 
 const $ = (id) => document.getElementById(id);
@@ -41,8 +39,6 @@ const managedList = (id) => (typeof managed[id] === 'string' ? managed[id].trim(
 // 名單類欄位實際採用的內容 = IT 的名單 + 使用者自己填的
 const eff = (id) => (managedList(id) ? managedList(id) + '\n' : '') + $(id).value;
 const locked = {
-  countdown: () => Number.isFinite(managed.countdown),
-  holdOnWarning: () => typeof managed.holdOnWarning === 'boolean',
   enabled: () => managed.forceEnabled === true
 };
 
@@ -53,17 +49,11 @@ function applyManaged() {
     box.hidden = items.length === 0;
     box.textContent = items.length ? t('optManagedList', items.join(t('sep'))) : '';
   }
-  if (locked.countdown()) $('countdown').value = managed.countdown;
-  if (locked.holdOnWarning()) $('holdOnWarning').checked = managed.holdOnWarning;
   if (locked.enabled()) $('enabled').checked = true;
   for (const id of Object.keys(locked)) {
     $(id).disabled = locked[id]();
     $('l-' + id).hidden = !locked[id]();
   }
-}
-
-function clampCountdown() {
-  return Math.min(120, Math.max(1, parseInt($('countdown').value, 10) || 15));
 }
 
 // ---------- 即時預覽 ----------
@@ -73,29 +63,6 @@ function renderDomains() {
     ? t('optDomainLive', list.join(t('sep')))
     : t('optDomainEmpty');
   $('setup').hidden = list.length > 0;
-}
-
-let demoTimer = null;
-function renderCountdown() {
-  if (demoTimer) return;
-  $('countBar').style.width = '100%';
-  $('countLive').textContent = t('optCountLive', clampCountdown());
-}
-
-function playCountdown() {
-  if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
-  const total = clampCountdown();
-  let left = total;
-  const tick = () => {
-    $('countBar').style.width = `${(left / total) * 100}%`;
-    $('countLive').textContent = left > 0 ? t('optDemoTick', left) : t('optDemoEnd');
-  };
-  tick();
-  demoTimer = setInterval(() => {
-    left -= 1;
-    tick();
-    if (left <= 0) { clearInterval(demoTimer); demoTimer = null; }
-  }, 1000);
 }
 
 function renderTry() {
@@ -125,28 +92,24 @@ function renderTry() {
   const note = document.createElement('div');
   if (group || alert) {
     note.className = 'warn';
-    note.textContent = $('holdOnWarning').checked
-      ? t('optTryHold')
-      : t('optTryNoHold');
+    note.textContent = t('optTryWarn');
   } else if (external === null) {
     note.textContent = t('optTryNoDomain');
   } else {
-    note.textContent = t('optTryOk', clampCountdown());
+    note.textContent = t('optTryOk');
   }
   box.appendChild(note);
 }
 
-function renderAll() { renderDomains(); renderCountdown(); renderTry(); }
+function renderAll() { renderDomains(); renderTry(); }
 
 // ---------- 表單讀寫 ----------
 function fillForm(v) {
   lastUser = { ...v };
   $('enabled').checked = v.enabled;
-  $('countdown').value = v.countdown;
   $('internalDomains').value = v.internalDomains;
   $('groupPatterns').value = v.groupPatterns;
   $('alertPatterns').value = v.alertPatterns;
-  $('holdOnWarning').checked = v.holdOnWarning;
   applyManaged();
   renderAll();
 }
@@ -154,11 +117,9 @@ function fillForm(v) {
 function readForm() {
   return {
     enabled: locked.enabled() ? lastUser.enabled : $('enabled').checked,
-    countdown: locked.countdown() ? lastUser.countdown : clampCountdown(),
     internalDomains: $('internalDomains').value.trim(),
     groupPatterns: $('groupPatterns').value.trim(),
-    alertPatterns: $('alertPatterns').value.trim(),
-    holdOnWarning: locked.holdOnWarning() ? lastUser.holdOnWarning : $('holdOnWarning').checked
+    alertPatterns: $('alertPatterns').value.trim()
   };
 }
 
@@ -206,7 +167,6 @@ chrome.storage.sync.get(DEFAULTS, (v) => {
 
 document.addEventListener('input', renderAll);
 document.addEventListener('change', renderAll);
-$('countPlay').addEventListener('click', playCountdown);
 
 // 正在填的區塊加上外框，對應右邊的說明
 document.querySelectorAll('[data-block]').forEach((b) => {
@@ -218,7 +178,6 @@ $('save').addEventListener('click', () => {
   const v = readForm();
   chrome.storage.sync.set(v, () => {
     lastUser = { ...v };
-    if (!locked.countdown()) $('countdown').value = v.countdown;
     renderAll();
     showStatus(t('optSaved'));
   });
@@ -252,7 +211,6 @@ function parseConfig(text) {
     if (typeof s[k] !== typeof DEFAULTS[k]) throw new Error(t('errField', k));
     out[k] = s[k];
   }
-  out.countdown = Math.min(120, Math.max(1, Math.round(out.countdown) || DEFAULTS.countdown));
   return out;
 }
 
