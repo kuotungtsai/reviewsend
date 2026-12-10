@@ -173,7 +173,7 @@ reviewsend/
 ├── .githooks/          ← runs check_private.py on commit and on push
 ├── test/
 │   ├── mock_gmail.html ← a mock Gmail compose window
-│   └── run_test.py     ← Playwright tests (52 checks)
+│   └── run_test.py     ← Playwright tests (54 checks)
 └── .github/workflows/release.yml  ← tests, packages and publishes when a version tag is pushed
 ```
 

@@ -175,7 +175,7 @@ reviewsend/
 ├── .githooks/          ← commit 和 push 時執行 check_private.py
 ├── test/
 │   ├── mock_gmail.html ← 模擬 Gmail 撰寫視窗
-│   └── run_test.py     ← Playwright 自動測試（52 項）
+│   └── run_test.py     ← Playwright 自動測試（54 項）
 └── .github/workflows/release.yml  ← 推送版本標記時自動測試、打包、發布
 ```
 

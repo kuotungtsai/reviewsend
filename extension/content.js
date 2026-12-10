@@ -161,6 +161,16 @@
     return out;
   }
 
+  // Gmail 會在收件人下方列出「新增：某某」的建議，點了才會加入，本身不是收件人
+  const SUGGEST_RE = /^\s*(新增|添加|加入|Add|Ajouter|Hinzufügen|Añadir|Agregar|Adicionar|Aggiungi|追加|추가)\s*[:：]/i;
+  function isSuggestion(el, root) {
+    let n = el.parentElement;
+    for (let i = 0; n && n !== root && i < 4; i++, n = n.parentElement) {
+      if (SUGGEST_RE.test(n.textContent || '')) return true;
+    }
+    return false;
+  }
+
   function readRecipients(root) {
     const result = { to: [], cc: [], bcc: [], unknown: [] };
     const seen = new Set();
@@ -188,6 +198,10 @@
       .filter((el) => !el.closest(EDITABLE_SEL));                  // 內文、引用內容裡的名字不算
     const isChip = (el) => el.getAttribute('role') === 'option';
     const hasChips = els.some(isChip);
+    const isShown = (el) => el.getClientRects().length > 0;
+    // 欄位展開時（看得到膠囊），收件人就是那些膠囊；其他帶地址的元素不是收件人，
+    // 例如 Gmail 在收件人下方的「新增：某某」建議名單。
+    const chipsShown = els.some((el) => isChip(el) && isShown(el));
     const everSeen = new Set();                                     // 已經從膠囊讀到的地址（不分欄位）
     const take = (el, fromChip) => {
       const raw = el.getAttribute('data-hovercard-id') || el.getAttribute('email') || '';
@@ -207,7 +221,8 @@
       if (isChip(el)) continue;
       // 有膠囊可讀、而這個元素目前沒有顯示在畫面上：它是被藏起來的舊摘要，可能含有已刪除的收件人，略過。
       // 沒有膠囊（舊版介面）或元素看得見時照常採用，寧可多列也不要漏掉。
-      if (hasChips && el.getClientRects().length === 0) continue;
+      if (hasChips && !isShown(el)) continue;
+      if (chipsShown || isSuggestion(el, root)) continue;
       take(el, false);
     }
 

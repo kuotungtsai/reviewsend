@@ -121,6 +121,18 @@ async def main():
         check('recipients sorted by domain', order == ['pm@customer-a.com', 'pm@customer-b.com', 'x@customer-b.com', 'zed@example.com', 'amy@example.com'], str(order))
         check('no pause button when held', await page.evaluate("() => !document.getElementById('gsg-overlay-host').shadowRoot.querySelector('.pause')"))
 
+        # 7d. Gmail's "Add: someone" suggestions under the recipients are not recipients
+        await shadow_click(page, '.cancel'); await page.wait_for_timeout(200)
+        await load('suggest')
+        await page.click('#send'); await page.wait_for_timeout(300)
+        t = await overlay_text(page) or ''
+        check('suggestions not counted', '共 2 位收件人' in t and 'jackal@example.com' not in t and 'terry@customer-b.com' not in t, t[:120])
+        await shadow_click(page, '.cancel'); await page.wait_for_timeout(200)
+        await load('suggestCollapsed')
+        await page.click('#send'); await page.wait_for_timeout(300)
+        t = await overlay_text(page) or ''
+        check('suggestions not counted (collapsed)', '共 1 位收件人' in t and 'bob@example.com' in t and 'jackal@example.com' not in t, t[:120])
+
         # 8. dropdown arrow not intercepted
         await shadow_click(page, '.cancel'); await page.wait_for_timeout(200)
         await page.click('#more'); await page.wait_for_timeout(200)
